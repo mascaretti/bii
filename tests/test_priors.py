@@ -1,3 +1,4 @@
+import jax
 import numpy as np
 import pytest
 from jax import numpy as jnp
@@ -54,6 +55,19 @@ def test_direction_ignored_by_softmax(data):
     c, q = 0.7, 3
     shift = -0.5 * ((THETA.sum() + c * q) ** 2 - THETA.sum() ** 2) / q
     assert np.isclose(lp(THETA + c) - lp(THETA), shift, atol=1e-4)
+
+
+@pytest.mark.parametrize("grid", [None, make_slope_grid(num=9)])
+def test_vanishing_weight_is_pulled_back(data, grid):
+    # w_1 is about 1e-18. The likelihood no longer moves with theta_1, but the prior
+    # still pulls the weight back, with d/dtheta_1 sum(alpha log w) = alpha_1 -
+    # sum(alpha) w_1, about alpha_1; the normal term adds -sum(theta) / 3. A guard such
+    # as log(w + 1e-12) would drop alpha_1: a flat region, where a chain stays.
+    T, Z = data
+    theta = jnp.array([0.0, -40.0, 0.0])
+    lp = make_dirichlet_logposterior(T, Z, 0.3, ALPHA, slope_grid=grid)
+    expected = ALPHA[1] - np.sum(theta) / 3
+    assert np.isclose(jax.grad(lp)(theta)[1], expected, atol=1e-3)
 
 
 def test_slope_grid_is_log_spaced():

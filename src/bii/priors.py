@@ -48,6 +48,10 @@ def make_dirichlet_logposterior(T, Z, sig, alpha, kappa=1.0, slope_grid=None):
 
     The density on ``theta`` includes the Jacobian of the softmax, so the prior term
     is ``sum(alpha * log w)``; every posterior also carries :func:`_sum_logdensity`.
+    ``log w`` is computed exactly, as ``log_softmax(theta)``. A guard such as
+    ``log(w + 1e-12)`` stops the prior's pull on a weight below 1e-12, where the
+    likelihood is flat too: the posterior then has a flat region that runs off to
+    infinity, and a chain that enters it during warmup does not come back.
     """
     if slope_grid is not None:
         slope_grid = jnp.asarray(slope_grid)
@@ -60,14 +64,14 @@ def make_dirichlet_logposterior(T, Z, sig, alpha, kappa=1.0, slope_grid=None):
             w = jax.nn.softmax(theta)
             ll = loglik_w_slope_grid(w, T, Z, sig, slope_grid)
             return (logsumexp(kappa * ll) - log_r
-                    + jnp.sum(alpha * jnp.log(w + 1e-12)) + _sum_logdensity(theta))
+                    + jnp.sum(alpha * jax.nn.log_softmax(theta)) + _sum_logdensity(theta))
 
         return logprob_fn_with_slope
 
     def logprob_fn(theta):
         w = jax.nn.softmax(theta)
         ll = loglik_w(w, T, Z, sig)
-        return (kappa * ll + jnp.sum(alpha * jnp.log(w + 1e-12))
+        return (kappa * ll + jnp.sum(alpha * jax.nn.log_softmax(theta))
                 + _sum_logdensity(theta))
 
     return logprob_fn

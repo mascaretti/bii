@@ -65,11 +65,13 @@ def reference_stack():
 @pytest.mark.skipif(not reference_stack(),
                     reason="exact numbers hold on jax 0.8.2, blackjax 1.7.1, optax 0.2.8, CPU")
 def test_reproduces_the_reference_numbers(signal, map_fit):
-    # The same fits with the bii commit that the experiments pin (aa921d9): this code
-    # must give the same numbers, bit for bit, on the same stack.
+    # These fits on the reference stack, bit for bit. Computing log w exactly in the
+    # prior moved the NUTS numbers from [0.8064, 0.1198, 0.0738] and 0.9333 (043c80b):
+    # the two prior terms differ at these draws by 1e-6 at most, a rounding that the
+    # path of NUTS amplifies, within its Monte Carlo error. The MAP did not move.
     assert np.asarray(signal["w_samples"]).mean(axis=(0, 1)).tolist() == [
-        0.8064355254173279, 0.11976534128189087, 0.07379871606826782]
-    assert signal["slope_mean"] == 0.9332855939865112
+        0.8101897239685059, 0.12005090713500977, 0.06975936889648438]
+    assert signal["slope_mean"] == 0.9258988499641418
     assert np.asarray(map_fit["w_samples"]).ravel().tolist() == [
         0.7084935903549194, 0.18834052979946136, 0.10316580533981323]
     assert float(map_fit["waic"]) == 32.90138244628906
